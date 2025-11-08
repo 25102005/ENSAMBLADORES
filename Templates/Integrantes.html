@@ -1,0 +1,29 @@
+{% extends "./layout.html" %}
+{% block title %}Integrantes{% endblock %}
+{% block body %}
+<h2>Lista de Integrantes</h2>
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-12">
+      <ul class="list-group">
+        <li class="list-group-item d-flex justify-content-center align-items-center">
+          <img src="{{ url_for('static', filename='EMMANUEL.jpg') }}" alt="EMMANUEL BERNAL ESPEJEL" class="rounded-circle me-3" style="width: 50px; height: 50px; object-fit: cover;">
+          <span>EMMANUEL BERNAL ESPEJEL</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-center align-items-center">
+          <img src="{{ url_for('static', filename='EMANUEL.jpg') }}" alt="EMANUEL ANTONIO GUZMAN MARTINEZ" class="rounded-circle me-3" style="width: 50px; height: 50px; object-fit: cover;">
+          <span>EMANUEL ANTONIO GUZMAN MARTINEZ</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-center align-items-center">
+          <img src="{{ url_for('static', filename='LUIGI.jpg') }}" alt="LUIGI ALEXANDER ANDRADE REYNOSO" class="rounded-circle me-3" style="width: 50px; height: 50px; object-fit: cover;">
+          <span>LUIGI ALEXANDER ANDRADE REYNOSO</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-center align-items-center">
+          <img src="{{ url_for('static', filename='CRISTOPHER.jpg') }}" alt="CRISTOPHER ALEXIS DELGADO ALDECO" class="rounded-circle me-3" style="width: 50px; height: 50px; object-fit: cover;">
+          <span>CRISTOPHER ALEXIS DELGADO ALDECO</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

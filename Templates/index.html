@@ -1,0 +1,309 @@
+{% extends "./layout.html" %}
+{% block title %}Carga de Archivo{% endblock %}
+
+{% block body %}
+<h2>Cargar archivo o editar texto</h2>
+
+<form method="POST" enctype="multipart/form-data" class="mb-4">
+  <div class="mb-3">
+    <input class="form-control" type="file" name="archivo" accept=".asm,.txt">
+  </div>
+  <button type="submit" class="btn btn-primary">Cargar archivo</button>
+</form>
+
+{% if original %}
+
+<!-- ===== Estilo compartido para los textareas de Fase 1 y Fase 2 ===== -->
+<style>
+  .mono-area{
+    width:100%;
+    height:400px;
+    overflow:auto;
+    padding:1rem;
+    border:1px solid #ddd;
+    background:#f8f9fa;
+    font-family:Consolas, "Fira Code", Menlo, monospace;
+    white-space:pre;
+    line-height:1.35;
+    border-radius:.375rem;
+  }
+</style>
+
+<div class="row mt-4">
+  <div class="col-md-6">
+    <h5>Contenido Editable Original</h5>
+    <form method="POST">
+      <textarea name="texto" rows="20" class="mono-area">{{ original }}</textarea>
+      <button type="submit" class="btn btn-primary mt-2">Procesar Texto</button>
+    </form>
+  </div>
+
+  <div class="col-md-6">
+    <h5>Contenido sin Comentarios (palabras separadas)</h5>
+    <!-- Ahora textarea (readonly) con el mismo formato -->
+    <textarea id="tokens-textarea" rows="20" class="mono-area" readonly>{{ procesado | join('\n') }}</textarea>
+  </div>
+</div>
+
+<hr class="my-4">
+
+<!-- ====== ESTILOS FLEX PARA FASE 2 (MEJORADOS) ====== -->
+<style>
+  .fase2-card {
+    background:#fff; border:1px solid #e9ecef; border-radius:.75rem; padding:1rem;
+  }
+  .fase2-flex {
+    display:flex; flex-wrap:wrap; gap:1rem;
+    align-items:stretch;
+  }
+  .fase2-left, .fase2-right {
+    display:flex; flex-direction:column; min-width:280px;
+  }
+  .fase2-left { flex:1 1 520px; }
+  .fase2-right { flex:1 1 420px; }
+
+  /* Card del textarea de Fase 2 */
+  .card-mono {
+    display:flex; flex-direction:column; height:100%;
+    border:1px solid #e9ecef; border-radius:.5rem; background:#fff;
+  }
+  .card-mono .card-header {
+    padding:.75rem 1rem; border-bottom:1px solid #f1f3f5; font-weight:600;
+    background:#f8f9fa; border-top-left-radius:.5rem; border-top-right-radius:.5rem;
+  }
+  .card-mono .card-body {
+    padding:0; display:flex; flex:1 1 auto;
+  }
+  #anotados-textarea {
+    flex:1 1 auto; width:100%; border:0; outline:none; resize:none;
+    min-height:420px;
+    padding:1rem; background:#fff;
+    font-family:Consolas, "Fira Code", Menlo, monospace; white-space:pre; line-height:1.35;
+  }
+
+  @media (min-width: 992px){
+    .fase2-left{ flex-basis:60%; }
+    .fase2-right{ flex-basis:38%; }
+  }
+</style>
+
+<!-- ====== CONTENEDOR PRINCIPAL DE FASE 2 ====== -->
+<div class="fase2-card">
+  <h4 class="mb-2">Fase 2: Identificación de elementos del programa</h4>
+  <p class="text-muted mb-3">
+    Se detectan: <strong>segmentos</strong> (.CODE, .DATA, .STACK), <strong>registros</strong> (32/16/8) y de segmento,
+    <strong>tipos</strong>, <strong>directivas</strong> y <strong>constantes</strong>. Abajo se muestra cada palabra con su categoría.
+  </p>
+
+  <div class="fase2-flex">
+    <!-- Izquierda: Textarea fase 2 -->
+    <div class="fase2-left">
+      <div class="card-mono">
+        <div class="card-header">Identificación de cada palabra</div>
+        <div class="card-body">
+          <textarea id="anotados-textarea" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Derecha: Resumen + Listados -->
+    <div class="fase2-right">
+      <div class="row">
+        <!-- Resumen -->
+        <div class="col-12 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Resumen</div>
+            <div class="card-body small">
+              <ul class="mb-0" id="resumen-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Listados -->
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Segmentos detectados</div>
+            <div class="card-body"><code id="segmentos">—</code></div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Registros (32 bits y control)</div>
+            <div class="card-body"><code id="regs32">—</code></div>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Registros (16 bits)</div>
+            <div class="card-body"><code id="regs16">—</code></div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Registros (8 bits)</div>
+            <div class="card-body"><code id="regs8">—</code></div>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Registros de segmento (16 bits)</div>
+            <div class="card-body"><code id="regs-seg">—</code></div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Tipos de datos (BYTE..REAL10)</div>
+            <div class="card-body"><code id="tipos-datos">—</code></div>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Directivas de datos (DB, DW, DD, DQ, DT)</div>
+            <div class="card-body"><code id="directivas-datos">—</code></div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Palabras reservadas</div>
+            <div class="card-body"><code id="pal-reservadas">—</code></div>
+          </div>
+        </div>
+
+        <div class="col-12 mb-0">
+          <div class="card h-100">
+            <div class="card-header fw-semibold">Constantes numéricas</div>
+            <div class="card-body"><code id="constantes">—</code></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- /fase2-right -->
+  </div>
+  <!-- /fase2-flex -->
+</div>
+<!-- /fase2-card -->
+
+<!-- ====== SCRIPT ====== -->
+<script>
+(function () {
+  const TOKENS = {{ procesado|tojson|safe }};
+
+  // Referencias
+  const SEGMENTOS_VALIDOS = new Set(['.CODE','.DATA','.STACK']);
+  const REG_32 = new Set(['EAX','EBX','ECX','EDX','EBP','ESP','ESI','EDI','EFLAGS','EIP']);
+  const REG_16 = new Set(['AX','BX','CX','DX','BP','SP','SI','DI','FLAGS','IP']);
+  const REG_8  = new Set(['AH','AL','BH','BL','CH','CL','DH','DL']);
+  const REG_SEG = new Set(['CS','DS','SS','ES','FS','GS']);
+  const DIR_DATOS = new Set(['DB','DW','DD','DQ','DT']);
+  const TIPOS_DATOS = new Set(['BYTE','SBYTE','WORD','SWORD','DWORD','SDWORD','FWORD','QWORD','TBYTE','REAL4','REAL8','REAL10']);
+  const PAL_RES = new Set(['FLAT','STDCALL','EXITPROCESS','PROTO','DWEXITCODE','MAIN','PROC','INVOKE','ENDP','END']);
+
+  // Acumuladores tarjetas
+  const cats = {
+    segmentos: new Set(), regs32: new Set(), regs16: new Set(),
+    regs8: new Set(), regsSeg: new Set(), tiposDatos: new Set(),
+    dirDatos: new Set(), palRes: new Set(), consts: new Set()
+  };
+
+  const clean = s => s.replace(/[,]/g,'').replace(/:$/,'').trim();
+  const esConstante = (t) =>
+      /^\?$/.test(t) ||
+      /^[0-9]+(?:[dDtT])?$/.test(t) ||
+      /^[0-9A-Fa-f]+h$/.test(t) ||
+      /^[01]+[bByY]$/.test(t) ||
+      /^[0-7]+[oOqQ]$/.test(t);
+
+  const clasificar = (tok) => {
+    const U = tok.toUpperCase();
+    if (SEGMENTOS_VALIDOS.has(U))        return ['Segmento', `(${U})`];
+    if (REG_32.has(U))                   return ['Registro', '(32 bits)'];
+    if (REG_16.has(U))                   return ['Registro', '(16 bits)'];
+    if (REG_8.has(U))                    return ['Registro', '(8 bits)'];
+    if (REG_SEG.has(U))                  return ['Registro de segmento', '(16 bits)'];
+    if (DIR_DATOS.has(U))                return ['Directiva de datos', `(${U})`];
+    if (TIPOS_DATOS.has(U))              return ['Tipo de dato', `(${U})`];
+    if (PAL_RES.has(U))                  return ['Palabra reservada', `(${U})`];
+    if (esConstante(tok))                return ['Constante', '(numérica)'];
+    if (tok === ',')                     return ['Símbolo', '(coma)'];
+    return ['-', ''];
+  };
+
+  // ==== Construcción del textarea (Fase 2) ====
+  const COL_TOKEN = 14;
+  const COL_TIPO  = 30;
+  const pad = (s, n) => (s.length >= n ? s.slice(0, n) : s + ' '.repeat(n - s.length));
+
+  const lineas = [];
+  let segmentoActual = '—';
+
+  TOKENS.forEach(t0 => {
+    const isComma = (t0.trim() === ',');
+    const t = isComma ? ',' : clean(t0);
+    if (!t) return;
+
+    const U = t.toUpperCase();
+    if (SEGMENTOS_VALIDOS.has(U)) {
+      segmentoActual = U;
+      cats.segmentos.add(U);
+    }
+
+    if (REG_32.has(U)) cats.regs32.add(U);
+    else if (REG_16.has(U)) cats.regs16.add(U);
+    else if (REG_8.has(U)) cats.regs8.add(U);
+    else if (REG_SEG.has(U)) cats.regsSeg.add(U);
+    else if (DIR_DATOS.has(U)) cats.dirDatos.add(U);
+    else if (TIPOS_DATOS.has(U)) cats.tiposDatos.add(U);
+    else if (PAL_RES.has(U)) cats.palRes.add(U);
+    else if (esConstante(t)) cats.consts.add(t);
+
+    let [cat, det] = clasificar(t);
+    const tipoText = (cat === '-') ? '-' : `${cat} ${det}`.trim();
+    lineas.push(`${pad(t, COL_TOKEN)}${pad(tipoText, COL_TIPO)}[${segmentoActual}]`);
+  });
+
+  const out = document.getElementById('anotados-textarea');
+  if (out) out.value = lineas.join('\n');
+
+  // ==== Pintar tarjetas ====
+  const resumen = [
+    ['Segmentos', cats.segmentos.size],
+    ['Registros (32 bits y control)', cats.regs32.size],
+    ['Registros (16 bits)', cats.regs16.size],
+    ['Registros (8 bits)', cats.regs8.size],
+    ['Registros de segmento', cats.regsSeg.size],
+    ['Tipos de datos', cats.tiposDatos.size],
+    ['Directivas de datos', cats.dirDatos.size],
+    ['Palabras reservadas', cats.palRes.size],
+    ['Constantes numéricas', cats.consts.size],
+  ];
+
+  const ul = document.getElementById('resumen-list');
+  if (ul) {
+    ul.innerHTML = '';
+    resumen.forEach(([k,v]) => {
+      const li = document.createElement('li');
+      li.textContent = `${k}: ${v}`;
+      ul.appendChild(li);
+    });
+  }
+
+  const put = (id, set) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = [...set].join(', ') || '—';
+  };
+  put('segmentos', cats.segmentos);
+  put('regs32', cats.regs32);
+  put('regs16', cats.regs16);
+  put('regs8', cats.regs8);
+  put('regs-seg', cats.regsSeg);
+  put('tipos-datos', cats.tiposDatos);
+  put('directivas-datos', cats.dirDatos);
+  put('pal-reservadas', cats.palRes);
+  put('constantes', cats.consts);
+})();
+</script>
+{% endif %}
+{% endblock %}
