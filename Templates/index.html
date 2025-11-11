@@ -306,4 +306,25 @@
 })();
 </script>
 {% endif %}
+<!-- CONTENEDOR PARA EL ANÁLISIS DE SEGMENTOS -->
+<h3 class="mt-4">Análisis de segmentos (.data y .stack)</h3>
+<div id="analysis-mount"></div>
+
+<!-- SCRIPT DEL ANALIZADOR -->
+<script src="{{ url_for('static', filename='app.data_stack.js') }}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const fuente = {{ original|tojson|safe }} || "";
+    const btn = document.createElement('button');
+    btn.textContent = 'Analizar .data y .stack';
+    btn.className = 'btn btn-success my-3';
+    const mount = document.querySelector('#analysis-mount');
+    mount.parentNode.insertBefore(btn, mount);
+
+    btn.addEventListener('click', () => {
+      analyzeDataAndStack(fuente, '#analysis-mount');
+    });
+  });
+</script>
+
 {% endblock %}
